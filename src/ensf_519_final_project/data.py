@@ -5,7 +5,7 @@ from transformers import AutoTokenizer, DataCollatorForSeq2Seq
 from pathlib import Path
 
 import torch
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader, Subset
 from datasets import load_from_disk
 
 @lru_cache(maxsize=4)
@@ -37,8 +37,16 @@ def tokenize_function(examples, tokenizer, max_input_length, max_target_length):
 
     return model_inputs
 
-def get_loader(tokenizer, data_dir, split, batch_size):
+def get_loader(tokenizer, data_dir, split, batch_size, max_examples=None, seed=42):
     dataset = GZtEDataset(data_dir, split)
+    generator = torch.Generator().manual_seed(seed)
+
+    if max_examples is not None:
+        if max_examples < 1:
+            raise ValueError("max_examples must be at least 1 or None.")
+        if max_examples < len(dataset):
+            indices = torch.randperm(len(dataset), generator=generator)[:max_examples].tolist()
+            dataset = Subset(dataset, indices)
 
     collator = DataCollatorForSeq2Seq(
         tokenizer=tokenizer,
@@ -52,7 +60,8 @@ def get_loader(tokenizer, data_dir, split, batch_size):
         batch_size=batch_size,
         shuffle=(split == "train"),
         pin_memory=torch.cuda.is_available(),
-        collate_fn=collator
+        collate_fn=collator,
+        generator=generator,
     )
 
     return loader
