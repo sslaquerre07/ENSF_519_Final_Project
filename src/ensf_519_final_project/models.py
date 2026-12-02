@@ -2,6 +2,7 @@ import copy
 import torch
 import torch.nn as nn
 from peft import LoraConfig, TaskType, get_peft_model
+from transformers import AutoModelForSeq2SeqLM
 
 def freeze(model):
     for param in model.parameters():
@@ -99,3 +100,34 @@ class LoRABARTTranslator(BARTTranslator):
             target_modules=list(target_modules),
         )
         self.bart_model = get_peft_model(self.bart_model, config)
+
+
+class ScratchBARTTranslator(BARTTranslator):
+    """Smaller BART translator trained from scratch with randomly initialized weights."""
+
+    def __init__(
+        self,
+        bart_model,
+        tokenizer,
+        template="{}",
+        max_length=128,
+        d_model=256,
+        num_layers=4,
+        num_heads=4,
+        ffn_dim=1024,
+    ):
+        super().__init__(bart_model, tokenizer, template=template, max_length=max_length)
+        config = copy.deepcopy(self.bart_model.config)
+        config.update(
+            {
+                "d_model": d_model,
+                "encoder_layers": num_layers,
+                "decoder_layers": num_layers,
+                "encoder_attention_heads": num_heads,
+                "decoder_attention_heads": num_heads,
+                "encoder_ffn_dim": ffn_dim,
+                "decoder_ffn_dim": ffn_dim,
+                "max_position_embeddings": max_length,
+            }
+        )
+        self.bart_model = AutoModelForSeq2SeqLM.from_config(config).to(self.device)
