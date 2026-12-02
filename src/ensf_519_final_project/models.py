@@ -1,6 +1,7 @@
 import copy
 import torch
 import torch.nn as nn
+from peft import LoraConfig, TaskType, get_peft_model
 
 def freeze(model):
     for param in model.parameters():
@@ -72,3 +73,29 @@ class BARTTranslator(nn.Module):
             num_beams=num_beams
         )
         return self.tokenizer.batch_decode(generated_ids, skip_special_tokens=True)
+
+
+class LoRABARTTranslator(BARTTranslator):
+    """BART translator fine-tuned with LoRA adapters on attention projections."""
+
+    def __init__(
+        self,
+        bart_model,
+        tokenizer,
+        template="{}",
+        max_length=128,
+        lora_rank=8,
+        lora_alpha=16,
+        lora_dropout=0.05,
+        target_modules=("q_proj", "v_proj"),
+    ):
+        super().__init__(bart_model, tokenizer, template=template, max_length=max_length)
+        config = LoraConfig(
+            task_type=TaskType.SEQ_2_SEQ_LM,
+            inference_mode=False,
+            r=lora_rank,
+            lora_alpha=lora_alpha,
+            lora_dropout=lora_dropout,
+            target_modules=list(target_modules),
+        )
+        self.bart_model = get_peft_model(self.bart_model, config)
