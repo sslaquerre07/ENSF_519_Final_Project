@@ -1,2 +1,3 @@
 /data/*
-/outputs/*
+/outputs/bart-full-finetune/*
+/outputs/training_results.json
