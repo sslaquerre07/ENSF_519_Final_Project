@@ -1,3 +1,4 @@
 /data/*
 /outputs/bart-full-finetune/*
-/outputs/training_results.json
+/outputs/bart-genz-lora/*
+/outputs/bart-scratch/*
